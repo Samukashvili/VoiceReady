@@ -8,7 +8,8 @@
     "speechEndDb": -42,
     "minimumSpeechMilliseconds": 350,
     "trailingSilenceMilliseconds": 550,
-    "maximumSegmentMilliseconds": 7000
+    "maximumSegmentMilliseconds": 7000,
+    "preRollMilliseconds": 300
   },
   "vosk": {
     "modelPath": "tools/vosk/models/vosk-model-small-en-us-0.15",
@@ -86,6 +87,16 @@
         "scanCode": "0B",
         "displayName": "0"
       }
+    },
+    "queueModifier": {
+      "kind": "Keyboard",
+      "scanCode": "2A",
+      "displayName": "Left Shift"
+    },
+    "executeQueued": {
+      "kind": "Keyboard",
+      "scanCode": "2C",
+      "displayName": "Z"
     },
     "keyHoldMilliseconds": 35,
     "betweenKeysMilliseconds": 80,

@@ -381,6 +381,63 @@
       ]
     },
     {
+      "name": "DestroyedDoorCommandMenu",
+      "memoryValue": -19398956,
+      "category": "CommandMenu",
+      "notes": "Door destroyed by explosives. Doorway layout with an extra (grayed) Open Door slot. Detected through reflection only (synthetic value); handled as DoorwayCommandMenu.",
+      "commands": [
+        { "key": "1", "name": "StackUp" },
+        { "key": "2", "name": "Move", "opensState": "DoorOpenSubmenu" },
+        { "key": "3", "name": "Breach" },
+        { "key": "4", "name": "Scan", "opensState": "DoorScanSubmenu" },
+        { "key": "5", "name": "Cover" },
+        { "key": "6", "name": "OpenDoor" }
+      ]
+    },
+    {
+      "name": "QueuedOrderMenu",
+      "memoryValue": -1000001,
+      "category": "CommandMenu",
+      "notes": "Replaces the context menu while the selected team has queued (held) orders. Detected through reflection only (synthetic value). The game's Z key also executes them without opening the menu.",
+      "commands": [
+        { "key": "1", "name": "Execute" },
+        { "key": "2", "name": "Cancel" }
+      ]
+    },
+    {
+      "name": "LockedDoorCommandMenu",
+      "memoryValue": -26673452,
+      "category": "CommandMenu",
+      "notes": "Door command menu on a locked door. Detected through reflection only (synthetic value). Same layout as DoorCommandMenu except key 2 is PickLock, which runs directly instead of opening DoorOpenSubmenu.",
+      "commands": [
+        { "key": "1", "name": "StackUp", "opensState": "DoorStackUpSubmenu" },
+        { "key": "2", "name": "PickLock" },
+        { "key": "3", "name": "Breach", "opensState": "DoorBreachSubmenu" },
+        { "key": "4", "name": "Scan", "opensState": "DoorScanSubmenu" },
+        { "key": "5", "name": "MirrorUnderDoor" },
+        { "key": "6", "name": "WedgeDoor" },
+        { "key": "7", "name": "Cover" },
+        { "key": "8", "name": "OpenDoor" }
+      ]
+    },
+    {
+      "name": "LockedTrappedDoorCommandMenu",
+      "memoryValue": -29098284,
+      "category": "CommandMenu",
+      "notes": "Locked door with an identified trap. Detected through reflection only (synthetic value). Key 2 is PickLock; DisarmTrap is inserted at key 6 like TrappedDoorCommandMenu.",
+      "commands": [
+        { "key": "1", "name": "StackUp", "opensState": "DoorStackUpSubmenu" },
+        { "key": "2", "name": "PickLock" },
+        { "key": "3", "name": "Breach", "opensState": "DoorBreachSubmenu" },
+        { "key": "4", "name": "Scan", "opensState": "DoorScanSubmenu" },
+        { "key": "5", "name": "MirrorUnderDoor" },
+        { "key": "6", "name": "DisarmTrap" },
+        { "key": "7", "name": "WedgeDoor" },
+        { "key": "8", "name": "Cover" },
+        { "key": "9", "name": "OpenDoor" }
+      ]
+    },
+    {
       "name": "DoorStackUpSubmenu",
       "memoryValue": 19202348,
       "category": "CommandSubmenu",

@@ -6,6 +6,10 @@ public sealed class SpeechSegmenter
 {
     private readonly AudioSettings _settings;
     private readonly MemoryStream _activeSpeech = new();
+
+    // The most recent frames before speech starts; prepended so the quiet start of the first word is kept.
+    private readonly Queue<byte[]> _preRoll = new();
+    private readonly int _preRollFrames;
     private bool _isSpeaking;
     private int _speechMilliseconds;
     private int _silenceMilliseconds;
@@ -13,6 +17,9 @@ public sealed class SpeechSegmenter
     public SpeechSegmenter(AudioSettings settings)
     {
         _settings = settings;
+        _preRollFrames = settings.FrameMilliseconds <= 0
+            ? 0
+            : (Math.Max(0, settings.PreRollMilliseconds) + settings.FrameMilliseconds - 1) / settings.FrameMilliseconds;
     }
 
     public double CurrentDecibels { get; private set; } = -96;
@@ -31,10 +38,26 @@ public sealed class SpeechSegmenter
             _speechMilliseconds = 0;
             _silenceMilliseconds = 0;
             _activeSpeech.SetLength(0);
+
+            // Lead-in audio does not count toward the minimum or maximum speech length.
+            while (_preRoll.Count > 0)
+            {
+                _activeSpeech.Write(_preRoll.Dequeue());
+            }
         }
 
         if (!_isSpeaking)
         {
+            if (_preRollFrames > 0)
+            {
+                // Copied: the audio source may reuse the frame buffer.
+                _preRoll.Enqueue((byte[])frame.Data.Clone());
+                while (_preRoll.Count > _preRollFrames)
+                {
+                    _preRoll.Dequeue();
+                }
+            }
+
             return null;
         }
 

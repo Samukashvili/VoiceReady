@@ -13,16 +13,67 @@ public sealed class VoiceCommandParser
         "please", "team", "guys", "officers", "fucking", "fuckin", "damn", "goddamn", "him", "her", "it"
     ];
 
+    /// <summary>Words that mark a command as queued (issued with the game's Hold command key).</summary>
+    private static readonly string[] QueueWords = ["queue", "queued", "queuing", "queueing", "cue", "cued"];
+
+    /// <summary>
+    /// At an open doorway, "Move..." (key 2) opens the move-and-clear submenu; plain "move" takes its default
+    /// (key 1, move and clear without equipment), the same as "move in" there.
+    /// </summary>
+    private static readonly CommandPlanVariant DoorwayMoveVariant = new(
+        "DoorwayCommandMenu",
+        [
+            new CommandStep("2", "OpenOrMove", "DoorOpenSubmenu"),
+            new CommandStep("1", "ClearMethod")
+        ]);
+
+    /// <summary>
+    /// On a door, key 2 is "Move..." when the door is open and "Open..." when it is closed; both open the same
+    /// clear submenu, so "move" there moves (or opens) and clears. Locked doors are refused by the executor.
+    /// </summary>
+    private static readonly CommandPlanVariant DoorMoveVariant = DoorwayMoveVariant with { InitialState = "DoorCommandMenu" };
+
+    /// <summary>Words that pick the second (further) door on the two-door chooser.</summary>
+    private static readonly string[] OtherDoorWords = ["other", "second", "far", "farther", "further"];
+
     public CommandPlan? Parse(string text)
     {
         var normalized = Normalize(text);
         var tokens = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var teamSelection = ParseTeamSelection(tokens);
+
+        if (HasAny(tokens, "execute", "executing", "execution") || HasPhrase(normalized, "go go go"))
+        {
+            return new CommandPlan("ExecuteQueued", string.Empty, [], TeamSelection: teamSelection, ExecutesQueued: true);
+        }
+
+        if (HasAny(tokens, "cancel", "cancelled", "canceled", "abort", "belay"))
+        {
+            return new CommandPlan("CancelQueued", string.Empty, [], TeamSelection: teamSelection, CancelsQueued: true);
+        }
+
+        // "Queue" only changes how the command is issued, so it is removed before the command is matched.
+        var queued = HasAny(tokens, QueueWords);
+        if (queued)
+        {
+            tokens = tokens.Where(token => !QueueWords.Contains(token, StringComparer.OrdinalIgnoreCase)).ToArray();
+            normalized = string.Join(' ', tokens);
+        }
+
+        // "Other door" picks the second (further) doorway on the two-door chooser; like "queue", it only changes
+        // how the command is issued.
+        var otherDoor = HasAny(tokens, OtherDoorWords);
+        if (otherDoor)
+        {
+            tokens = tokens.Where(token => !OtherDoorWords.Contains(token, StringComparer.OrdinalIgnoreCase)).ToArray();
+            normalized = string.Join(' ', tokens);
+        }
+
         var plan = ParseCommand(normalized, tokens);
 
         if (plan is not null)
         {
-            return plan with { TeamSelection = teamSelection };
+            return plan with { TeamSelection = teamSelection, Queued = queued, OtherDoor = otherDoor };
         }
 
         return teamSelection is null
@@ -154,7 +205,8 @@ public sealed class VoiceCommandParser
                 [new CommandStep("2", "PickLock")]);
         }
 
-        if (HasAny(tokens, "open", "close", "shut") && (HasAny(tokens, "door") || tokens.Length == 1))
+        // "Open the door and clear" is an open-and-clear, not a plain open.
+        if (HasAny(tokens, "open", "close", "shut") && (HasAny(tokens, "door") || tokens.Length == 1) && !HasAny(tokens, "clear"))
         {
             return new CommandPlan(
                 HasAny(tokens, "close", "shut") ? "DoorClose" : "DoorOpen",
@@ -245,7 +297,13 @@ public sealed class VoiceCommandParser
             return new CommandPlan(
                 "GroundCover",
                 "GroundCommandMenu",
-                [new CommandStep("3", "Cover")]);
+                [new CommandStep("3", "Cover")],
+                StateVariants:
+                [
+                    new CommandPlanVariant("DoorwayCommandMenu", [new CommandStep("5", "Cover")]),
+                    // Trap-aware: key 8 when DisarmTrap shifts the door menu.
+                    new CommandPlanVariant("DoorCommandMenu", [new CommandStep("7", "DoorCover")])
+                ]);
         }
 
         if (HasAny(tokens, "hold", "stay", "wait"))
@@ -324,6 +382,8 @@ public sealed class VoiceCommandParser
                 [new CommandStep("1", "MoveTo")],
                 StateVariants:
                 [
+                    DoorwayMoveVariant,
+                    DoorMoveVariant,
                     new CommandPlanVariant(
                         "CivilianSuspectCommandMenu",
                         [new CommandStep("2", "Move", "CivilianSuspectMoveSubmenu")]),
@@ -345,6 +405,8 @@ public sealed class VoiceCommandParser
                 [new CommandStep("1", "MoveTo")],
                 StateVariants:
                 [
+                    DoorwayMoveVariant,
+                    DoorMoveVariant,
                     new CommandPlanVariant(
                         "IndividualSwatCommandMenu",
                         [
@@ -501,6 +563,12 @@ public sealed class VoiceCommandParser
     private static string Normalize(string text)
     {
         var normalized = text.Trim().ToLowerInvariant()
+            // "queue up" must not leave a stray "up" behind (it would read as "move up").
+            .Replace("queue up", " queue ")
+            // "Other door(way)" only picks the door, so the door word must not reach the command rules.
+            .Replace("other doorway", " other ")
+            .Replace("other door", " other ")
+            .Replace("doorway", "door")
             .Replace("c two", "c2")
             .Replace("c too", "c2")
             .Replace("c to", "c2")

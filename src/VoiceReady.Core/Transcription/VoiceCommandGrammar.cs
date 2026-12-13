@@ -4,7 +4,7 @@ public static class VoiceCommandGrammar
 {
     private static readonly string[] TeamPrefixes =
     [
-        "", "red team", "blue team", "gold team", "all teams", "everyone"
+        "", "red team", "blue team", "gold team", "all teams", "everyone", "red", "blue", "gold"
     ];
 
     private static readonly string[] BreachMethods =
@@ -100,71 +100,116 @@ public static class VoiceCommandGrammar
         "flash bang", "flash", "stinger", "c s gas", "gas", "nine bang", "launcher", "leader"
     ];
 
+    /// <summary>Spoken before a command to queue it with the game's Hold command key.</summary>
+    private const string QueuePrefix = "queue";
+
+    /// <summary>Executes queued (held) commands.</summary>
+    private static readonly string[] ExecutePhrases =
+    [
+        "execute", "execute now", "execute queue", "execute the queue", "execute orders", "execute queued commands",
+        "go go go"
+    ];
+
+    /// <summary>Cancels queued (held) orders.</summary>
+    private static readonly string[] CancelPhrases =
+    [
+        "cancel", "cancel that", "cancel it", "cancel queue", "cancel the queue", "cancel orders", "cancel the order",
+        "abort", "belay that"
+    ];
+
     public static IReadOnlyList<string> Build(IEnumerable<string>? additionalPhrases = null, bool includeUnknownWords = true)
     {
         var phrases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var team in TeamPrefixes)
+        // Commands are collected once without a team, then expanded below with every team prefix and the
+        // optional "queue" and "other door" forms. Vosk only outputs words that appear in this grammar, so any
+        // spoken word the parser looks for must be reachable here.
+        var commands = new HashSet<string>(StandaloneCommands, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var breachMethod in BreachMethods)
         {
-            foreach (var command in StandaloneCommands)
-            {
-                AddWithTeam(phrases, team, command);
-            }
-
-            foreach (var breachMethod in BreachMethods)
-            {
-                AddWithTeam(phrases, team, $"breach with {breachMethod}");
-                AddWithTeam(phrases, team, $"breach using {breachMethod}");
-                AddWithTeam(phrases, team, breachMethod);
-
-                foreach (var clearMethod in ClearMethods)
-                {
-                    AddWithTeam(phrases, team, $"breach with {breachMethod} and {clearMethod}");
-                    AddWithTeam(phrases, team, $"breach using {breachMethod} and {clearMethod}");
-                    AddWithTeam(phrases, team, $"{breachMethod} and {clearMethod}");
-                }
-            }
-
-            foreach (var breach in StandaloneBreaches)
-            {
-                AddWithTeam(phrases, team, breach);
-                AddWithTeam(phrases, team, $"{breach} and clear");
-            }
-
-            foreach (var leaderPhrase in LeaderPhrases)
-            {
-                AddWithTeam(phrases, team, $"move {leaderPhrase}");
-                AddWithTeam(phrases, team, $"move in {leaderPhrase}");
-                AddWithTeam(phrases, team, $"clear {leaderPhrase}");
-                AddWithTeam(phrases, team, $"open and clear {leaderPhrase}");
-                AddWithTeam(phrases, team, $"breach {leaderPhrase}");
-                AddWithTeam(phrases, team, $"breach the door {leaderPhrase}");
-                foreach (var breachMethod in BreachMethods)
-                {
-                    AddWithTeam(phrases, team, $"breach with {breachMethod} {leaderPhrase}");
-                    AddWithTeam(phrases, team, $"{breachMethod} {leaderPhrase}");
-                }
-            }
-
-            AddWithTeam(phrases, team, "open and clear");
-            AddWithTeam(phrases, team, "go in");
-            AddWithTeam(phrases, team, "move in and clear");
-            AddWithTeam(phrases, team, "enter and clear");
-            foreach (var item in ClearItems)
-            {
-                AddWithTeam(phrases, team, $"{item} and clear");
-                AddWithTeam(phrases, team, $"open and clear with {item}");
-                AddWithTeam(phrases, team, $"open and clear with a {item}");
-                AddWithTeam(phrases, team, $"clear with {item}");
-                AddWithTeam(phrases, team, $"move in with {item}");
-            }
+            commands.Add($"breach with {breachMethod}");
+            commands.Add($"breach using {breachMethod}");
+            commands.Add(breachMethod);
 
             foreach (var clearMethod in ClearMethods)
             {
-                AddWithTeam(phrases, team, clearMethod.Replace("clear", "move in"));
-                AddWithTeam(phrases, team, clearMethod.Replace("clear", "move"));
-                AddWithTeam(phrases, team, clearMethod.Replace("clear with", "move in using"));
-                AddWithTeam(phrases, team, clearMethod.Replace("clear with", "move using"));
+                commands.Add($"breach with {breachMethod} and {clearMethod}");
+                commands.Add($"breach using {breachMethod} and {clearMethod}");
+                commands.Add($"{breachMethod} and {clearMethod}");
+            }
+        }
+
+        foreach (var breach in StandaloneBreaches)
+        {
+            commands.Add(breach);
+            commands.Add($"{breach} and clear");
+        }
+
+        foreach (var leaderPhrase in LeaderPhrases)
+        {
+            commands.Add($"move {leaderPhrase}");
+            commands.Add($"move in {leaderPhrase}");
+            commands.Add($"clear {leaderPhrase}");
+            commands.Add($"open and clear {leaderPhrase}");
+            commands.Add($"breach {leaderPhrase}");
+            commands.Add($"breach the door {leaderPhrase}");
+            foreach (var breachMethod in BreachMethods)
+            {
+                commands.Add($"breach with {breachMethod} {leaderPhrase}");
+                commands.Add($"{breachMethod} {leaderPhrase}");
+            }
+        }
+
+        commands.Add("open and clear");
+        commands.Add("go in");
+        commands.Add("move in and clear");
+        commands.Add("enter and clear");
+        foreach (var item in ClearItems)
+        {
+            commands.Add($"{item} and clear");
+            commands.Add($"open and clear with {item}");
+            commands.Add($"open and clear with a {item}");
+            commands.Add($"clear with {item}");
+            commands.Add($"move in with {item}");
+        }
+
+        foreach (var clearMethod in ClearMethods)
+        {
+            commands.Add(clearMethod.Replace("clear", "move in"));
+            commands.Add(clearMethod.Replace("clear", "move"));
+            commands.Add(clearMethod.Replace("clear with", "move in using"));
+            commands.Add(clearMethod.Replace("clear with", "move using"));
+        }
+
+        foreach (var team in TeamPrefixes)
+        {
+            foreach (var command in commands)
+            {
+                // Team names are commands too ("red team" selects the team): never prefix or queue them.
+                if (TeamPrefixes.Contains(command, StringComparer.OrdinalIgnoreCase))
+                {
+                    if (team.Length == 0)
+                    {
+                        phrases.Add(command);
+                    }
+
+                    continue;
+                }
+
+                AddWithTeam(phrases, team, command);
+                AddWithTeam(phrases, team, $"{QueuePrefix} {command}");
+
+                // Two doors in the crosshair: "other door" picks the second (further) one.
+                AddWithTeam(phrases, team, $"other door {command}");
+                AddWithTeam(phrases, team, $"{command} on the other door");
+                AddWithTeam(phrases, team, $"{QueuePrefix} other door {command}");
+                AddWithTeam(phrases, team, $"{QueuePrefix} {command} on the other door");
+            }
+
+            foreach (var queueAction in ExecutePhrases.Concat(CancelPhrases))
+            {
+                AddWithTeam(phrases, team, queueAction);
             }
         }
 

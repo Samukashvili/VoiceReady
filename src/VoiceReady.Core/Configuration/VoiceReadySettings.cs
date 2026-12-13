@@ -40,6 +40,12 @@ public sealed class AudioSettings
     public int TrailingSilenceMilliseconds { get; init; } = 550;
 
     public int MaximumSegmentMilliseconds { get; init; } = 7000;
+
+    /// <summary>
+    /// Audio kept from just before speech crosses <see cref="SpeechStartDb"/> and put in front of the segment.
+    /// Word onsets ("k" in "queue", "r" in "red") are quieter than the threshold, so without it they are cut off.
+    /// </summary>
+    public int PreRollMilliseconds { get; init; } = 300;
 }
 
 public sealed class VoskSettings
@@ -58,6 +64,12 @@ public sealed class InputSettings
     public InputBinding CommandMenuOpen { get; init; } = InputBinding.MouseMiddle();
 
     public Dictionary<string, InputBinding> CommandKeys { get; init; } = CreateDefaultCommandKeys();
+
+    /// <summary>Ready or Not's "Hold command" key. Held while a queued command's keys are pressed.</summary>
+    public InputBinding QueueModifier { get; init; } = DefaultQueueModifier();
+
+    /// <summary>The game input that executes held (queued) commands.</summary>
+    public InputBinding ExecuteQueued { get; init; } = DefaultExecuteQueued();
 
     public int KeyHoldMilliseconds { get; init; } = 35;
 
@@ -98,6 +110,10 @@ public sealed class InputSettings
         ["0"] = InputBinding.Keyboard("0B", "0")
     };
 
+    public static InputBinding DefaultQueueModifier() => InputBinding.Keyboard("2A", "Left Shift");
+
+    public static InputBinding DefaultExecuteQueued() => InputBinding.Keyboard("2C", "Z");
+
     public static InputBinding GetDefaultCommandKey(string key)
     {
         var defaults = CreateDefaultCommandKeys();
@@ -129,6 +145,10 @@ public sealed class InputBinding
         ScanCode = scanCode,
         DisplayName = displayName
     };
+
+    /// <summary>False for <c>"kind": "None"</c>, which turns an optional binding (queue hold, execute) off.</summary>
+    [JsonIgnore]
+    public bool IsBound => !Kind.Equals("None", StringComparison.OrdinalIgnoreCase);
 
     public static InputBinding MouseMiddle() => new()
     {

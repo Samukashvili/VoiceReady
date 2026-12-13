@@ -102,7 +102,7 @@ dotnet run --project src\VoiceReady.Cli -- --voice
 
 ## Basic Voice Commands
 
-Commands can target a team by saying `red team`, `blue team`, or `gold team` before the command:
+Commands can target a team by saying `red team`, `blue team`, or `gold team` (or just `red`, `blue`, `gold`) before the command:
 
 ```text
 red team breach using c2 and clear with flashbang
@@ -114,13 +114,37 @@ on me
 
 `fall in`, `on me`, and `get behind me` default to Single File formation. You can also say `double file`, `diamond formation`, or `wedge formation`.
 
+`move` (also `move to` or `move there`) at a doorway, an open door or a destroyed door picks Move… and moves in with a plain clear. On a closed door it picks Open… and opens and clears. On the ground it still moves the team to where you look. `cover` picks the Cover option of whichever menu is open.
+
+When two doors are in your crosshair, Ready or Not first asks which doorway you mean. VoiceReady picks the nearer one by default. Say `other door` to pick the further one, for example `stack up on the other door` or `red team other door breach with c2 and clear`.
+
+On a locked door, say `pick the lock`. Open-and-clear commands are refused on a locked door, because the same menu slot would pick the lock instead.
+
+To queue a command, say `queue` before it. VoiceReady holds the game's Hold command key (Left Shift by default, remappable in Keybinds) while it selects the command:
+
+```text
+queue stack up left
+red team queue breach with c2 and clear with flashbang
+execute
+red execute
+blue cancel
+```
+
+`execute` (also `execute the queue` or `go go go`) presses the game's execute key (Z by default, remappable under Keybinds → Execute queued commands). If you name a team that is not currently selected, VoiceReady opens the command menu, switches team, and picks Execute there.
+
+`cancel` (also `cancel that`, `abort` or `belay that`) picks Cancel on the queued-order menu, optionally for a named team.
+
+If a team has queued orders and you give it a different command (for example `red fall in` after queueing a clear), VoiceReady cancels the queued orders first, then issues the new command. This also applies to queued commands: Ready or Not only lets a team hold one set of queued orders, so a new queued command replaces the old one.
 For best results, look at the door, ground, teammate, suspect, or civilian you want to command before speaking.
 
 ## Current Limitations
 
-- Doorway and other-doorway command-menu voice support is still incomplete.
-- Pick-the-lock voice support is not complete yet because the locked-door state address has not been identified. This is actively being worked on.
-- Queued commands are not supported yet.
+- With two doors in the crosshair, VoiceReady always picks the nearer one unless you say `other door`. It does not choose based on which door supports the command.
+- A queued stack-up on the other door ends up at the first door. This is a Ready or Not bug: it also happens when you queue it by hand. Unqueued `stack up on the other door` works.
+- Locked doors are detected only through Unreal reflection (`source=reflection` in the debug output). With the pointer fallback, `pick the lock` presses the command key without checking whether the door is locked.
+- Queued-command keys default to Left Shift (hold) and Z (execute). If you changed them in Ready or Not, remap them in the Keybinds menu.
+- The queued-order (Execute/Cancel) menu is recognized only through reflection.
+- VoiceReady cannot see which breach options a team still has (for example no C2 left). If an option is grayed out, the command fails with "did not transition".
 - Keybind remapping supports single keyboard keys plus middle mouse, right mouse, mouse button 4, and mouse button 5. Modifier key chords are not supported yet.
 
 ## Common Issues
@@ -255,8 +279,11 @@ Important values include:
 - `audio.deviceNumber`: selected microphone number.
 - `audio.speechStartDb`: how loud speech must be before capture starts.
 - `audio.speechEndDb`: how quiet input must be before a phrase ends.
+- `audio.preRollMilliseconds`: audio kept from just before speech crosses `speechStartDb` (default 300). It keeps the quiet start of your first word; raise it if the first word is still misheard.
 - `input.commandMenuOpen`: key or mouse input used to open the Ready or Not command menu.
 - `input.commandKeys`: key or mouse inputs used for command-menu options `1` through `0`.
+- `input.queueModifier`: the game's Hold command (queue) key, held while a queued command is selected. Default Left Shift.
+- `input.executeQueued`: the game's key for executing queued commands. Default Z.
 - `vosk.modelPath`: path to the local Vosk model.
 - `vosk.additionalGrammarPhrases`: extra phrases the recognizer should expect.
 
