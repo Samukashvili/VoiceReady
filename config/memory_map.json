@@ -102,6 +102,32 @@
           ["None|StackUp", "None", "None", "None", "DeployMirrorgun", "DisarmTrap", "DeployDoorJam|RemoveDoorJam", "Cover", "OpenDoor|CloseDoor"]
         ]
       },
+      // Locked doors replace the Open submenu (slot 2, read as "None") with a direct pick-lock command.
+      // These states exist only through reflection, so their values are synthetic (negated door values)
+      // and never come from the legacy pointer paths. "PickLock" was confirmed from debug output.
+      {
+        "name": "LockedDoorCommandMenu",
+        "value": -26673452,
+        "commandPages": [
+          ["None|StackUp", "PickLock", "None", "None", "DeployMirrorgun", "DeployDoorJam|RemoveDoorJam", "Cover", "OpenDoor|CloseDoor"]
+        ]
+      },
+      {
+        "name": "LockedTrappedDoorCommandMenu",
+        "value": -29098284,
+        "commandPages": [
+          ["None|StackUp", "PickLock", "None", "None", "DeployMirrorgun", "DisarmTrap", "DeployDoorJam|RemoveDoorJam", "Cover", "OpenDoor|CloseDoor"]
+        ]
+      },
+      // Shown instead of the context menu while the selected team has queued (held) orders:
+      // 1 = Execute, 2 = Cancel. Reflection only, synthetic value. Command names confirmed from debug output.
+      {
+        "name": "QueuedOrderMenu",
+        "value": -1000001,
+        "commandPages": [
+          ["Execute", "Cancel"]
+        ]
+      },
       {
         "name": "DoorwayCommandMenu",
         "value": 19398956,
@@ -110,6 +136,17 @@
         ],
         "submenu": false
       },
+      // A destroyed (breached with explosives) door: the doorway layout plus a grayed Open Door slot.
+      // Reflection only, synthetic value (negated doorway value). The executor treats it as a doorway.
+      {
+        "name": "DestroyedDoorCommandMenu",
+        "value": -19398956,
+        "commandPages": [
+          ["StackUp|None", "None", "None", "None", "Cover", "OpenDoor|CloseDoor"]
+        ]
+      },
+      // Two-door chooser shown when a second door is visible through an open doorway:
+      // 1 = "Doorway..." (nearer), 2 = "Other doorway..." (further). Both entries open submenus, so both read "None".
       {
         "name": "ThroughOpeningCommandMenu",
         "value": 12124460,

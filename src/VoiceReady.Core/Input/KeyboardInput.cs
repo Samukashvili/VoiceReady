@@ -26,43 +26,40 @@ public sealed class KeyboardInput
 
     public void TapInput(InputBinding binding, TimeSpan holdDuration)
     {
-        if (binding.Kind.Equals("Keyboard", StringComparison.OrdinalIgnoreCase))
-        {
-            TapScanCode(binding.ScanCodeValue, holdDuration);
-            return;
-        }
+        SetInputState(binding, down: true);
+        Thread.Sleep(holdDuration);
+        SetInputState(binding, down: false);
+    }
 
-        if (binding.Kind.Equals("MouseMiddle", StringComparison.OrdinalIgnoreCase))
-        {
-            TapMiddleMouse(holdDuration);
-            return;
-        }
+    /// <summary>Presses <paramref name="binding"/> and keeps it down until the returned scope is disposed.</summary>
+    public IDisposable HoldInput(InputBinding binding)
+    {
+        SetInputState(binding, down: true);
+        return new HoldScope(() => SetInputState(binding, down: false));
+    }
 
-        if (binding.Kind.Equals("MouseRight", StringComparison.OrdinalIgnoreCase))
+    private static void SetInputState(InputBinding binding, bool down)
+    {
+        switch (binding.Kind.ToLowerInvariant())
         {
-            SendMouse(MouseEventFRightDown);
-            Thread.Sleep(holdDuration);
-            SendMouse(MouseEventFRightUp);
-            return;
+            case "keyboard":
+                Send(binding.ScanCodeValue, keyUp: !down);
+                break;
+            case "mousemiddle":
+                SendMouse(down ? MouseEventFMiddleDown : MouseEventFMiddleUp);
+                break;
+            case "mouseright":
+                SendMouse(down ? MouseEventFRightDown : MouseEventFRightUp);
+                break;
+            case "mousex1":
+                SendMouse(down ? MouseEventFXDown : MouseEventFXUp, XButton1);
+                break;
+            case "mousex2":
+                SendMouse(down ? MouseEventFXDown : MouseEventFXUp, XButton2);
+                break;
+            default:
+                throw new NotSupportedException($"Unsupported input binding: {binding.Kind}");
         }
-
-        if (binding.Kind.Equals("MouseX1", StringComparison.OrdinalIgnoreCase))
-        {
-            SendMouse(MouseEventFXDown, XButton1);
-            Thread.Sleep(holdDuration);
-            SendMouse(MouseEventFXUp, XButton1);
-            return;
-        }
-
-        if (binding.Kind.Equals("MouseX2", StringComparison.OrdinalIgnoreCase))
-        {
-            SendMouse(MouseEventFXDown, XButton2);
-            Thread.Sleep(holdDuration);
-            SendMouse(MouseEventFXUp, XButton2);
-            return;
-        }
-
-        throw new NotSupportedException($"Unsupported input binding: {binding.Kind}");
     }
 
     public void TapScanCode(ushort scanCode, TimeSpan holdDuration)
@@ -155,6 +152,22 @@ public sealed class KeyboardInput
 
     [DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int virtualKey);
+
+    private sealed class HoldScope(Action release) : IDisposable
+    {
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            release();
+        }
+    }
 
     private sealed class ShiftReleaseScope(bool restoreLeftShift, bool restoreRightShift) : IDisposable
     {

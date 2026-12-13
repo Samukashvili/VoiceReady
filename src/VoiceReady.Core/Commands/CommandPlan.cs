@@ -7,7 +7,11 @@ public sealed record CommandPlan(
     bool CanOpenMenuFromClosed = true,
     IReadOnlyList<string>? AlternativeInitialStates = null,
     string? TeamSelection = null,
-    IReadOnlyList<CommandPlanVariant>? StateVariants = null);
+    IReadOnlyList<CommandPlanVariant>? StateVariants = null,
+    bool Queued = false,
+    bool ExecutesQueued = false,
+    bool CancelsQueued = false,
+    bool OtherDoor = false);
 
 public sealed record CommandPlanVariant(
     string InitialState,

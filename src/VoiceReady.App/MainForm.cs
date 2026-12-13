@@ -51,6 +51,9 @@ public sealed class MainForm : Form
     private string _configDir = string.Empty;
     private string _voiceSettingsPath = string.Empty;
     private string _diagnosticLogPath = string.Empty;
+    private const string QueueModifierBindingId = "queueModifier";
+    private const string ExecuteQueuedBindingId = "executeQueued";
+
     private string? _pendingKeybindId;
     private int? _lastMenuValue;
     private int? _lastTeamValue;
@@ -1384,7 +1387,8 @@ public sealed class MainForm : Form
                 SpeechEndDb = endDb,
                 MinimumSpeechMilliseconds = (int)_minimumSpeechInput.Value,
                 TrailingSilenceMilliseconds = (int)_trailingSilenceInput.Value,
-                MaximumSegmentMilliseconds = audio.MaximumSegmentMilliseconds
+                MaximumSegmentMilliseconds = audio.MaximumSegmentMilliseconds,
+                PreRollMilliseconds = audio.PreRollMilliseconds
             },
             Vosk = settings.Vosk,
             Input = settings.Input,
@@ -1435,6 +1439,9 @@ public sealed class MainForm : Form
         {
             AddKeybindRow(grid, key, $"Command option {key}");
         }
+
+        AddKeybindRow(grid, QueueModifierBindingId, "Hold command (queue)");
+        AddKeybindRow(grid, ExecuteQueuedBindingId, "Execute queued commands");
 
         return card;
     }
@@ -1567,6 +1574,8 @@ public sealed class MainForm : Form
         {
             CommandMenuOpen = InputBinding.MouseMiddle(),
             CommandKeys = InputSettings.CreateDefaultCommandKeys(),
+            QueueModifier = InputSettings.DefaultQueueModifier(),
+            ExecuteQueued = InputSettings.DefaultExecuteQueued(),
             KeyHoldMilliseconds = _baseSettings.Input.KeyHoldMilliseconds,
             BetweenKeysMilliseconds = _baseSettings.Input.BetweenKeysMilliseconds,
             StateTransitionTimeoutMilliseconds = _baseSettings.Input.StateTransitionTimeoutMilliseconds,
@@ -1596,24 +1605,37 @@ public sealed class MainForm : Form
 
     private InputBinding GetBinding(string id)
     {
-        return id.Equals("commandMenuOpen", StringComparison.OrdinalIgnoreCase)
-            ? _baseSettings.Input.CommandMenuOpen
-            : _baseSettings.Input.GetCommandKey(id);
+        return id switch
+        {
+            "commandMenuOpen" => _baseSettings.Input.CommandMenuOpen,
+            QueueModifierBindingId => _baseSettings.Input.QueueModifier,
+            ExecuteQueuedBindingId => _baseSettings.Input.ExecuteQueued,
+            _ => _baseSettings.Input.GetCommandKey(id)
+        };
     }
 
     private static InputBinding GetDefaultBinding(string id)
     {
-        return id.Equals("commandMenuOpen", StringComparison.OrdinalIgnoreCase)
-            ? InputBinding.MouseMiddle()
-            : InputSettings.GetDefaultCommandKey(id);
+        return id switch
+        {
+            "commandMenuOpen" => InputBinding.MouseMiddle(),
+            QueueModifierBindingId => InputSettings.DefaultQueueModifier(),
+            ExecuteQueuedBindingId => InputSettings.DefaultExecuteQueued(),
+            _ => InputSettings.GetDefaultCommandKey(id)
+        };
     }
 
     private static InputSettings WithKeybind(InputSettings input, string id, InputBinding binding)
     {
         var commandKeys = new Dictionary<string, InputBinding>(input.CommandKeys, StringComparer.OrdinalIgnoreCase);
-        if (id.Equals("commandMenuOpen", StringComparison.OrdinalIgnoreCase))
+        switch (id)
         {
-            return CopyInputSettings(input, binding, commandKeys);
+            case "commandMenuOpen":
+                return CopyInputSettings(input, binding, commandKeys);
+            case QueueModifierBindingId:
+                return CopyInputSettings(input, input.CommandMenuOpen, commandKeys, queueModifier: binding);
+            case ExecuteQueuedBindingId:
+                return CopyInputSettings(input, input.CommandMenuOpen, commandKeys, executeQueued: binding);
         }
 
         commandKeys[id] = binding;
@@ -1634,10 +1656,14 @@ public sealed class MainForm : Form
     private static InputSettings CopyInputSettings(
         InputSettings input,
         InputBinding commandMenuOpen,
-        Dictionary<string, InputBinding> commandKeys) => new()
+        Dictionary<string, InputBinding> commandKeys,
+        InputBinding? queueModifier = null,
+        InputBinding? executeQueued = null) => new()
     {
         CommandMenuOpen = commandMenuOpen,
         CommandKeys = commandKeys,
+        QueueModifier = queueModifier ?? input.QueueModifier,
+        ExecuteQueued = executeQueued ?? input.ExecuteQueued,
         KeyHoldMilliseconds = input.KeyHoldMilliseconds,
         BetweenKeysMilliseconds = input.BetweenKeysMilliseconds,
         StateTransitionTimeoutMilliseconds = input.StateTransitionTimeoutMilliseconds,
